@@ -27,12 +27,13 @@ Function Log {
     "$data - $msg" | Out-File -Append -FilePath $logPath
 }
 
-Log "Iniciando configuração..."
+Log "Iniciando configuracao..."
 
 # ================================
 # 1. PLANO DE ENERGIA
 # ================================
-Log "Configurando plano de energia..."
+Log "Configurando plano de energia para nao suspender..."
+Write-Host "Configurando plano de energia para nao suspender." -ForegroundColor Yellow
 
 powercfg -change -standby-timeout-ac 0
 powercfg -change -monitor-timeout-ac 0
@@ -40,18 +41,35 @@ powercfg -change -monitor-timeout-ac 0
 # ================================
 # 2. DESATIVAR NOTIFICAÇÕES
 # ================================
-Log "Desativando notificações..."
+Log "Desativando notificacoes da central..."
+Write-Host "Desativando notificacoes da central." -ForegroundColor Yellow
 
 New-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications" `
--Name "ToastEnabled" -Value 0 -PropertyType DWord -Force
+-Name "ToastEnabled" -Value 0 -PropertyType DWord -Force | Out-Null
 
 # ================================
 # 3. DESATIVAR BUSCA DE IMPRESSORAS
 # ================================
 Log "Desativando descoberta de impressoras..."
 
-New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\NcdAutoSetup\Private" `
--Name "AutoSetup" -Value 0 -PropertyType DWord -Force
+try {
+    $regPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\NcdAutoSetup\Private"
+
+    If (!(Test-Path $regPath)) {
+        New-Item -Path $regPath -Force | Out-Null
+    }
+
+    # Cria ou atualiza corretamente
+    New-ItemProperty -Path $regPath -Name "AutoSetup" -Value 0 -PropertyType DWord -Force | Out-Null
+    Set-ItemProperty -Path $regPath -Name "AutoSetup" -Value 0
+
+    Log "Descoberta automatica de impressoras desativada com sucesso."
+    Write-Host "Desativando descoberta de impressoras." -ForegroundColor Yellow
+
+} catch {
+    Log "Erro ao configurar impressoras: $_"
+    Write-Host "Erro ao configurar impressoras." -ForegroundColor Red
+}
 
 # ================================
 # 4. WINDOWS UPDATE (INTERATIVO)
@@ -73,7 +91,7 @@ Write-Host ""
 
 # Validação de entrada
 do {
-    $opcao = Read-Host "Escolha uma opção (1/2/0)"
+    $opcao = Read-Host "Escolha uma opcao (1/2/0)"
 } while ($opcao -notin @("1","2","0"))
 
 switch ($opcao) {
@@ -99,8 +117,8 @@ switch ($opcao) {
             Log "Windows Update desativado com sucesso."
 
         } else {
-            Write-Host "Operação cancelada."
-            Log "Cancelou desativação do Windows Update."
+            Write-Host "Operacao cancelada."
+            Log "Cancelou desativacao do Windows Update."
         }
     }
 
@@ -121,16 +139,16 @@ switch ($opcao) {
     }
 
     "0" {
-        Write-Host "Pulando configuração de Windows Update."
-        Log "Usuário pulou configuração de Windows Update."
+        Write-Host "Pulando configuracao de Windows Update."
+        Log "Usuário pulou configuracao de Windows Update."
     }
 }
 
 # ================================
 # FINAL
 # ================================
-Log "Configuração finalizada."
+Log "Configuracao finalizada."
 
 Write-Host ""
-Write-Host "Concluído! Log em: $logPath" -ForegroundColor Cyan
+Write-Host "Concluido! Log em: $logPath" -ForegroundColor Cyan
 Pause
